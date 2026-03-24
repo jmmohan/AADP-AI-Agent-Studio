@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AADP — AI-Augmented Delivery Platform</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-content">
+      <div class="logo-section">
+        <div class="logo-mark">AI</div>
+        <div>
+          <div class="app-title">AADP</div>
+          <div class="app-subtitle">AI-Augmented Delivery Platform</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="theme-toggle" id="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">☀ Light</button>
+        <span class="version-pill">PoC · v0.2</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="app-layout">
+    <aside class="sidebar">
+      <nav class="sidebar-nav">
+        <div class="sidebar-section">
+          <div class="sidebar-label">Agents</div>
+          <ul class="nav-list">
+            <li><a href="#" class="nav-link active" onclick="selectAgent(0)">📋 Product Owner</a></li>
+            <li><a href="#" class="nav-link" onclick="selectAgent(1)">🏗️ Arch & Tech Spec</a></li>
+            <li><a href="#" class="nav-link" onclick="selectAgent(2)">🧪 Test Planning</a></li>
+            <li><a href="#" class="nav-link" onclick="selectAgent(3)">⚙️ Code Generation</a></li>
+            <li><a href="#" class="nav-link" onclick="selectAgent(4)">🚀 Deployment</a></li>
+            <li><a href="#" class="nav-link" onclick="selectAgent(5)">🔎 Monitoring & Triage</a></li>
+          </ul>
+        </div>
+      </nav>
+    </aside>
+
+    <main class="main-content" id="home">
+    <div class="hero">
+      <h1>Delivery Intelligence,<br><em>agent by agent.</em></h1>
+      <p>Select an agent to activate. Each agent connects to your toolchain, reasons over your data, and produces structured artifacts — all with human-in-the-loop gates.</p>
+      <div class="hero-meta">
+        <span class="hero-meta-item"><b>6</b> agents</span>
+        <span class="hero-meta-item"><b>6</b> active</span>
+        <span class="hero-meta-item"><b>Claude Sonnet</b> backbone</span>
+        <span class="hero-meta-item"><b>GitHub Copilot</b> integrated</span>
+      </div>
+    </div>
+
+    <div class="sec-header">
+      <span class="sec-label">Agent Registry</span>
+      <div class="sec-line"></div>
+    </div>
+
+    <div class="agents-grid">
+      <div class="agent-card featured" onclick="selectAgent(0)">
+        <div class="card-top">
+          <div class="card-icon">📋</div>
+          <span class="card-badge badge-active">● ACTIVE</span>
+        </div>
+        <div class="card-name">Product Owner Agent</div>
+        <div class="card-desc">Reads epics from Jira, decomposes them into detailed user stories with estimates, acceptance criteria, sprint plans, and risk registers. Publishes everything back to Jira and generates a shareable PDF report.</div>
+        <div class="card-tags">
+          <span class="card-tag">Jira MCP</span>
+          <span class="card-tag">Claude Sonnet</span>
+          <span class="card-tag">Copilot SDK</span>
+          <span class="card-tag">SAFe</span>
+          <span class="card-tag">Gherkin AC</span>
+        </div>
+        <div class="card-foot"><span class="card-cta">▶ Launch agent →</span></div>
+      </div>
+
+      <div class="agent-card" onclick="selectAgent(1)">
+        <div class="card-top"><div class="card-icon">🏗️</div><span class="card-badge badge-active">● ACTIVE</span></div>
+        <div class="card-name">Arch & Tech Spec Agent</div>
+        <div class="card-desc">Generates HLD, LLD, ADRs, OpenAPI contracts, and sequence diagrams from approved user stories.</div>
+        <div class="card-tags"><span class="card-tag">Confluence</span><span class="card-tag">Mermaid</span><span class="card-tag">OpenAPI</span></div>
+        <div class="card-foot"><span class="card-cta">▶ Launch agent →</span></div>
+      </div>
+
+      <div class="agent-card" onclick="selectAgent(2)">
+        <div class="card-top"><div class="card-icon">🧪</div><span class="card-badge badge-active">● ACTIVE</span></div>
+        <div class="card-name">Test Planning Agent</div>
+        <div class="card-desc">Generates test strategy, test cases, BDD scenarios, and Playwright / Pytest automation scripts from ACs.</div>
+        <div class="card-tags"><span class="card-tag">Playwright</span><span class="card-tag">BDD</span><span class="card-tag">Pytest</span></div>
+        <div class="card-foot"><span class="card-cta">▶ Launch agent →</span></div>
+      </div>
+
+      <div class="agent-card" onclick="selectAgent(3)">
+        <div class="card-top"><div class="card-icon">⚙️</div><span class="card-badge badge-active">● ACTIVE</span></div>
+        <div class="card-name">Code Generation Agent</div>
+        <div class="card-desc">Scaffolds and implements code using GitHub Copilot Enterprise, generates unit tests, runs static analysis, and opens PRs.</div>
+        <div class="card-tags"><span class="card-tag">Copilot Enterprise</span><span class="card-tag">SonarQube</span></div>
+        <div class="card-foot"><span class="card-cta">▶ Launch agent →</span></div>
+      </div>
+
+      <div class="agent-card" onclick="selectAgent(4)">
+        <div class="card-top"><div class="card-icon">🚀</div><span class="card-badge badge-active">● ACTIVE</span></div>
+        <div class="card-name">Deployment Agent</div>
+        <div class="card-desc">Orchestrates CI/CD pipelines, deploys to QA, runs automation suites, triages failures, and raises Jira defects.</div>
+        <div class="card-tags"><span class="card-tag">Jenkins</span><span class="card-tag">GitHub Actions</span></div>
+        <div class="card-foot"><span class="card-cta">▶ Launch agent →</span></div>
+      </div>
+
+      <div class="agent-card" onclick="selectAgent(5)">
+        <div class="card-top"><div class="card-icon">🔎</div><span class="card-badge badge-active">● ACTIVE</span></div>
+        <div class="card-name">Monitoring & Triage Agent</div>
+        <div class="card-desc">Detects prod anomalies, correlates traces from Datadog / ELK / Jaeger, performs RCA, and raises Jira defects with fix suggestions.</div>
+        <div class="card-tags"><span class="card-tag">Datadog</span><span class="card-tag">Jaeger</span><span class="card-tag">ELK</span></div>
+        <div class="card-foot"><span class="card-cta">▶ Launch agent →</span></div>
+      </div>
+    </div>
+  </main>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <div class="overlay-bg" onclick="closePanel()"></div>
+    <div class="panel">
+      <div class="panel-hdr">
+        <div>
+          <div class="panel-eyebrow" id="panel-eyebrow">Agent</div>
+          <div class="panel-title" id="panel-title">Loading…</div>
+        </div>
+        <button class="btn-close" onclick="closePanel()">✕</button>
+      </div>
+
+      <div class="step-bar" id="step-bar"></div>
+
+      <div class="panel-body" id="panel-body"></div>
+      <div class="panel-ftr" id="panel-ftr"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/assets/app.js"></script>
+</body>
+</html>
