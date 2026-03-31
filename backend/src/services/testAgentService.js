@@ -1,5 +1,7 @@
-import { hasAnthropicKey, config } from '../config.js';
+import { hasGithubToken } from '../config.js';
+import { callLLM } from './llmService.js';
 import { buildMockTestPlan } from '../data/mockTestPlans.js';
+import { getSystemPrompt, getUserPromptTemplate } from './promptService.js';
 
 const mockInputStories = [
   { id: 'US-001', title: 'Network Slice Provisioning API', story_points: 8, priority: 'High', acceptance_criteria: ['Given valid tenant When slice requested Then slice provisioned within 30s'] },
@@ -32,44 +34,26 @@ export async function generateTestPlan({ storyIds, model }) {
 
   if (!stories.length) throw new Error('No stories selected.');
 
-  if (!hasAnthropicKey()) {
+  if (!hasGithubToken()) {
     return { source: 'mock', stories, plan: buildMockTestPlan(stories) };
   }
 
   try {
-    const generated = await callAnthropic(stories, model);
+    const generated = await callAgentLLM(stories, model);
     return { source: 'llm', stories, plan: generated };
   } catch {
     return { source: 'mock', stories, plan: buildMockTestPlan(stories) };
   }
 }
 
-async function callAnthropic(stories, modelName) {
-  const modelId = modelName || config.defaultModel;
+async function callAgentLLM(stories, modelName) {
   const storySummary = stories.map((s) => `- ${s.id}: ${s.title} | AC: ${(s.acceptance_criteria || []).join('; ')}`).join('\n');
 
-  const prompt = `You are a Senior QA Architect for a large telecom org. Generate a comprehensive test plan for these stories:
+  const systemPrompt = getSystemPrompt('test') || 'You are an expert QA architect. Return valid JSON only.';
+  const template = getUserPromptTemplate('test');
+  const prompt = template
+    ? template.replace('{{storySummary}}', storySummary)
+    : `You are a Senior QA Architect for a large telecom org. Generate a comprehensive test plan for these stories:\n\n${storySummary}\n\nReturn ONLY valid JSON with strategy, test_suites[], bdd_scenarios[], automation_snippets[], summary.`;
 
-${storySummary}
-
-Return ONLY valid JSON with: strategy (approach, test_levels, tools, coverage_target, environments), test_suites[] (with test_cases[]), bdd_scenarios[] (with scenarios[] in Given/When/Then), automation_snippets[] (Playwright/Pytest/Jest code), summary (total_test_cases, automated_count, manual_count, estimated_execution_time, risk_areas[]).`;
-
-  const response = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': config.anthropicApiKey,
-      'anthropic-version': '2023-06-01'
-    },
-    body: JSON.stringify({
-      model: modelId,
-      max_tokens: 4000,
-      system: 'You are an expert QA architect. Return valid JSON only.',
-      messages: [{ role: 'user', content: prompt }]
-    })
-  });
-
-  const payload = await response.json();
-  if (!response.ok) throw new Error(payload?.error?.message || `Anthropic call failed: ${response.status}`);
-  return extractJSON(payload?.content?.[0]?.text || '');
+  return callLLM(systemPrompt, prompt, modelName);
 }

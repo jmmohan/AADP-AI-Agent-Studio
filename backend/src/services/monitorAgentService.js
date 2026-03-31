@@ -1,5 +1,7 @@
-import { hasAnthropicKey, config } from '../config.js';
+import { hasGithubToken } from '../config.js';
+import { callLLM } from './llmService.js';
 import { buildMockTriageReport } from '../data/mockMonitoring.js';
+import { getSystemPrompt, getUserPromptTemplate } from './promptService.js';
 
 const mockServices = [
   { id: 'SVC-001', name: 'slice-provisioning-service', status: 'Degraded', uptime: '99.2%', region: 'us-east-1' },
@@ -32,44 +34,26 @@ export async function generateTriageReport({ serviceIds, model }) {
 
   if (!services.length) throw new Error('No services selected.');
 
-  if (!hasAnthropicKey()) {
+  if (!hasGithubToken()) {
     return { source: 'mock', services, triage: buildMockTriageReport(services) };
   }
 
   try {
-    const generated = await callAnthropic(services, model);
+    const generated = await callAgentLLM(services, model);
     return { source: 'llm', services, triage: generated };
   } catch {
     return { source: 'mock', services, triage: buildMockTriageReport(services) };
   }
 }
 
-async function callAnthropic(services, modelName) {
-  const modelId = modelName || config.defaultModel;
+async function callAgentLLM(services, modelName) {
   const serviceSummary = services.map((s) => `- ${s.id}: ${s.name} (${s.status}, uptime: ${s.uptime})`).join('\n');
 
-  const prompt = `You are a Senior SRE for a large telecom org. Analyse these services and generate an incident triage report:
+  const systemPrompt = getSystemPrompt('monitor') || 'You are an expert SRE engineer. Return valid JSON only.';
+  const template = getUserPromptTemplate('monitor');
+  const prompt = template
+    ? template.replace('{{serviceSummary}}', serviceSummary)
+    : `You are a Senior SRE for a large telecom org. Analyse these services and generate an incident triage report:\n\n${serviceSummary}\n\nReturn ONLY valid JSON with anomalies[], traces[], rca, correlations[], recommendations[], jira_defects[], summary.`;
 
-${serviceSummary}
-
-Return ONLY valid JSON with: anomalies[], traces[], rca (probable_cause, confidence, evidence[], affected_services[], blast_radius, timeline[]), correlations[], recommendations[] (with code_suggestion), jira_defects[], summary.`;
-
-  const response = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': config.anthropicApiKey,
-      'anthropic-version': '2023-06-01'
-    },
-    body: JSON.stringify({
-      model: modelId,
-      max_tokens: 4000,
-      system: 'You are an expert SRE engineer. Return valid JSON only.',
-      messages: [{ role: 'user', content: prompt }]
-    })
-  });
-
-  const payload = await response.json();
-  if (!response.ok) throw new Error(payload?.error?.message || `Anthropic call failed: ${response.status}`);
-  return extractJSON(payload?.content?.[0]?.text || '');
+  return callLLM(systemPrompt, prompt, modelName);
 }

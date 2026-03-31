@@ -1,5 +1,7 @@
-import { hasAnthropicKey, config } from '../config.js';
+import { hasGithubToken } from '../config.js';
+import { callLLM } from './llmService.js';
 import { buildMockDeployment } from '../data/mockDeployments.js';
+import { getSystemPrompt, getUserPromptTemplate } from './promptService.js';
 
 const mockArtifacts = [
   { id: 'ART-001', name: 'slice-provisioning-service', version: 'v1.4.0-rc.1', type: 'container', size: '245 MB', built_at: '2026-03-24T09:15:00Z' },
@@ -31,44 +33,26 @@ export async function generateDeployment({ artifactIds, model }) {
 
   if (!artifacts.length) throw new Error('No artifacts selected.');
 
-  if (!hasAnthropicKey()) {
+  if (!hasGithubToken()) {
     return { source: 'mock', artifacts, deployment: buildMockDeployment(artifacts) };
   }
 
   try {
-    const generated = await callAnthropic(artifacts, model);
+    const generated = await callAgentLLM(artifacts, model);
     return { source: 'llm', artifacts, deployment: generated };
   } catch {
     return { source: 'mock', artifacts, deployment: buildMockDeployment(artifacts) };
   }
 }
 
-async function callAnthropic(artifacts, modelName) {
-  const modelId = modelName || config.defaultModel;
+async function callAgentLLM(artifacts, modelName) {
   const artifactSummary = artifacts.map((a) => `- ${a.id}: ${a.name} (${a.version}, ${a.type}, ${a.size})`).join('\n');
 
-  const prompt = `You are a Senior DevOps/SRE engineer for a large telecom org. Generate a deployment report for these artifacts being deployed to QA:
+  const systemPrompt = getSystemPrompt('deploy') || 'You are an expert DevOps engineer. Return valid JSON only.';
+  const template = getUserPromptTemplate('deploy');
+  const prompt = template
+    ? template.replace('{{artifactSummary}}', artifactSummary)
+    : `You are a Senior DevOps/SRE engineer for a large telecom org. Generate a deployment report for these artifacts being deployed to QA:\n\n${artifactSummary}\n\nReturn ONLY valid JSON with pipeline, environment, test_results, rollback_plan, summary.`;
 
-${artifactSummary}
-
-Return ONLY valid JSON with: pipeline (id, name, trigger, status, duration, stages[]), environment (name, cluster, namespace, replicas, image_tag, endpoints), test_results (smoke, regression, performance, failures[]), rollback_plan, summary.`;
-
-  const response = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': config.anthropicApiKey,
-      'anthropic-version': '2023-06-01'
-    },
-    body: JSON.stringify({
-      model: modelId,
-      max_tokens: 4000,
-      system: 'You are an expert DevOps engineer. Return valid JSON only.',
-      messages: [{ role: 'user', content: prompt }]
-    })
-  });
-
-  const payload = await response.json();
-  if (!response.ok) throw new Error(payload?.error?.message || `Anthropic call failed: ${response.status}`);
-  return extractJSON(payload?.content?.[0]?.text || '');
+  return callLLM(systemPrompt, prompt, modelName);
 }

@@ -8,6 +8,15 @@ import testAgentRoutes from './routes/testAgentRoutes.js';
 import codeAgentRoutes from './routes/codeAgentRoutes.js';
 import deployAgentRoutes from './routes/deployAgentRoutes.js';
 import monitorAgentRoutes from './routes/monitorAgentRoutes.js';
+import reviewAgentRoutes from './routes/reviewAgentRoutes.js';
+import securityAgentRoutes from './routes/securityAgentRoutes.js';
+import docAgentRoutes from './routes/docAgentRoutes.js';
+import releaseAgentRoutes from './routes/releaseAgentRoutes.js';
+import complianceAgentRoutes from './routes/complianceAgentRoutes.js';
+import perfAgentRoutes from './routes/perfAgentRoutes.js';
+import incidentAgentRoutes from './routes/incidentAgentRoutes.js';
+import gitRoutes from './routes/gitRoutes.js';
+import promptRoutes from './routes/promptRoutes.js';
 
 const app = express();
 
@@ -23,6 +32,15 @@ app.use('/api', testAgentRoutes);
 app.use('/api', codeAgentRoutes);
 app.use('/api', deployAgentRoutes);
 app.use('/api', monitorAgentRoutes);
+app.use('/api', reviewAgentRoutes);
+app.use('/api', securityAgentRoutes);
+app.use('/api', docAgentRoutes);
+app.use('/api', releaseAgentRoutes);
+app.use('/api', complianceAgentRoutes);
+app.use('/api', perfAgentRoutes);
+app.use('/api', incidentAgentRoutes);
+app.use('/api', gitRoutes);
+app.use('/api', promptRoutes);
 app.use(express.static(frontendDir));
 
 app.get('*', (req, res) => {

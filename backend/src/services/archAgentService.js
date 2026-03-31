@@ -1,5 +1,7 @@
-import { hasAnthropicKey, config } from '../config.js';
+import { hasGithubToken } from '../config.js';
+import { callLLM } from './llmService.js';
 import { buildMockArchSpec } from '../data/mockArchSpecs.js';
+import { getSystemPrompt, getUserPromptTemplate } from './promptService.js';
 
 const mockInputStories = [
   { id: 'US-001', title: 'Network Slice Provisioning API', story_points: 8, priority: 'High' },
@@ -32,44 +34,26 @@ export async function generateArchSpec({ storyIds, model }) {
 
   if (!stories.length) throw new Error('No stories selected.');
 
-  if (!hasAnthropicKey()) {
+  if (!hasGithubToken()) {
     return { source: 'mock', stories, spec: buildMockArchSpec(stories) };
   }
 
   try {
-    const generated = await callAnthropic(stories, model);
+    const generated = await callAgentLLM(stories, model);
     return { source: 'llm', stories, spec: generated };
   } catch {
     return { source: 'mock', stories, spec: buildMockArchSpec(stories) };
   }
 }
 
-async function callAnthropic(stories, modelName) {
-  const modelId = modelName || config.defaultModel;
+async function callAgentLLM(stories, modelName) {
   const storySummary = stories.map((s) => `- ${s.id}: ${s.title} (${s.story_points} pts, ${s.priority})`).join('\n');
 
-  const prompt = `You are a principal software architect for a large telecom engineering org (800+ engineers). Generate architecture specs for these user stories:
+  const systemPrompt = getSystemPrompt('arch') || 'You are an expert software architect. Return valid JSON only. Ensure diagrams.system_context and diagrams.sequence contain valid Mermaid syntax.';
+  const template = getUserPromptTemplate('arch');
+  const prompt = template
+    ? template.replace('{{storySummary}}', storySummary)
+    : `You are a principal software architect for a large telecom engineering org (800+ engineers). Generate architecture specs for these user stories:\n\n${storySummary}\n\nReturn ONLY valid JSON. Telecom/5G domain specificity required. Include at least 4-6 components and 3-4 modules.`;
 
-${storySummary}
-
-Return ONLY valid JSON with: hld (title, overview, architecture_style, components[], integration_patterns[], nfrs[]), lld (modules[] with endpoints and database_entities), adrs[], openapi_snippet (YAML string), diagrams (system_context and sequence as Mermaid code strings). Telecom/5G domain specificity required.`;
-
-  const response = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': config.anthropicApiKey,
-      'anthropic-version': '2023-06-01'
-    },
-    body: JSON.stringify({
-      model: modelId,
-      max_tokens: 4000,
-      system: 'You are an expert software architect. Return valid JSON only.',
-      messages: [{ role: 'user', content: prompt }]
-    })
-  });
-
-  const payload = await response.json();
-  if (!response.ok) throw new Error(payload?.error?.message || `Anthropic call failed: ${response.status}`);
-  return extractJSON(payload?.content?.[0]?.text || '');
+  return callLLM(systemPrompt, prompt, modelName);
 }
