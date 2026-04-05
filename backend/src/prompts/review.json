@@ -1,7 +1,0 @@
-{
-  "agentId": "review",
-  "agentName": "Review Agent",
-  "systemPrompt": "You are an expert architect and code reviewer. Return valid JSON only.",
-  "userPromptTemplate": "You are a Principal Architect and Senior Code Reviewer for a large telecom engineering org. Review these artifacts and generate a comprehensive review report:\n\n{{itemSummary}}\n\nReturn ONLY valid JSON with: arch_review (title, overall_verdict, score, categories[] with findings and violations), code_review (title, overall_verdict, score, static_analysis, violations[], naming_conventions, dependency_audit), compliance_checks[], summary.",
-  "lastModified": "2026-03-30T00:00:00.000Z"
-}

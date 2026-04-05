@@ -1,0 +1,416 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ─── AUTH & RBAC ───
+
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  name          String
+  passwordHash  String
+  avatarUrl     String?
+  role          UserRole  @default(ENGINEER)
+  teamId        String?
+  team          Team?     @relation(fields: [teamId], references: [id])
+  sessions      Session[]
+  auditLogs     AuditLog[]
+  chatMessages  ChatMessage[]
+  executionLogs ExecutionLog[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+enum UserRole {
+  ADMIN
+  TEAM_LEAD
+  ENGINEER
+  VIEWER
+}
+
+model Team {
+  id          String      @id @default(uuid())
+  name        String      @unique
+  description String?
+  members     User[]
+  flows       Flow[]
+  executions  Execution[]
+  createdAt   DateTime    @default(now())
+}
+
+model Session {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token        String   @unique
+  refreshToken String   @unique
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+}
+
+// ─── AGENT CATALOG ───
+
+model Agent {
+  id             String         @id @default(uuid())
+  slug           String         @unique
+  name           String
+  description    String
+  icon           String
+  color          String         @default("#7F77DD")
+  category       AgentCategory
+  model          String         @default("claude-sonnet-4")
+  systemPrompt   String         @db.Text
+  temperature    Float          @default(0.3)
+  maxTokens      Int            @default(4096)
+  isBuiltIn      Boolean        @default(false)
+  isActive       Boolean        @default(true)
+  mcpServers     AgentMcpServer[]
+  flowStages     FlowStage[]
+  executionSteps ExecutionStep[]
+  customRules      CustomRule[]
+  promptTemplates  AgentPromptTemplate[]
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+}
+
+enum AgentCategory {
+  REQUIREMENTS
+  ARCHITECTURE
+  TESTING
+  DEVELOPMENT
+  DEPLOYMENT
+  QUALITY
+  MONITORING
+  CUSTOM
+}
+
+// ─── MCP SERVER MANAGEMENT ───
+
+model McpServer {
+  id              String           @id @default(uuid())
+  name            String
+  slug            String           @unique
+  description     String?
+  category        String
+  icon            String
+  url             String
+  authType        McpAuthType      @default(API_KEY)
+  authConfig      Json?
+  healthStatus    McpHealthStatus  @default(UNKNOWN)
+  lastHealthCheck DateTime?
+  agents          AgentMcpServer[]
+  epics           Epic[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+}
+
+enum McpAuthType {
+  NONE
+  API_KEY
+  OAUTH2
+  BEARER_TOKEN
+}
+
+enum McpHealthStatus {
+  HEALTHY
+  UNHEALTHY
+  UNKNOWN
+}
+
+model AgentMcpServer {
+  id          String    @id @default(uuid())
+  agentId     String
+  agent       Agent     @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  mcpServerId String
+  mcpServer   McpServer @relation(fields: [mcpServerId], references: [id], onDelete: Cascade)
+  toolFilter  String[]
+  createdAt   DateTime  @default(now())
+
+  @@unique([agentId, mcpServerId])
+}
+
+// ─── FLOW DESIGNER ───
+
+model Flow {
+  id            String      @id @default(uuid())
+  name          String
+  slug          String      @unique
+  description   String
+  trigger       FlowTrigger
+  triggerConfig Json?
+  teamId        String?
+  team          Team?       @relation(fields: [teamId], references: [id])
+  stages        FlowStage[]
+  executions    Execution[]
+  isActive      Boolean     @default(true)
+  version       Int         @default(1)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+}
+
+enum FlowTrigger {
+  MANUAL
+  JIRA_TICKET
+  PR_CREATED
+  SCHEDULE
+  PAGERDUTY_ALERT
+  WEBHOOK
+}
+
+model FlowStage {
+  id              String          @id @default(uuid())
+  flowId          String
+  flow            Flow            @relation(fields: [flowId], references: [id], onDelete: Cascade)
+  agentId         String
+  agent           Agent           @relation(fields: [agentId], references: [id])
+  name            String
+  order           Int
+  promptTemplate  String          @db.Text
+  inputMapping    Json?
+  outputSchema    Json?
+  timeoutSeconds  Int             @default(300)
+  retryCount      Int             @default(1)
+  continueOnFail  Boolean         @default(false)
+  executionSteps  ExecutionStep[]
+  createdAt       DateTime        @default(now())
+
+  @@unique([flowId, order])
+}
+
+// ─── EXECUTION TRACKING ───
+
+model Execution {
+  id              String          @id @default(uuid())
+  flowId          String
+  flow            Flow            @relation(fields: [flowId], references: [id])
+  teamId          String?
+  team            Team?           @relation(fields: [teamId], references: [id])
+  triggeredBy     String?
+  triggerRef      String?
+  status          ExecutionStatus @default(PENDING)
+  startedAt       DateTime?
+  completedAt     DateTime?
+  totalTokensUsed Int             @default(0)
+  totalCostUsd    Float           @default(0)
+  errorMessage    String?
+  metadata        Json?
+  steps           ExecutionStep[]
+  logs            ExecutionLog[]
+  createdAt       DateTime        @default(now())
+}
+
+enum ExecutionStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+  PAUSED
+}
+
+model ExecutionStep {
+  id              String              @id @default(uuid())
+  executionId     String
+  execution       Execution           @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  flowStageId     String
+  flowStage       FlowStage           @relation(fields: [flowStageId], references: [id])
+  agentId         String
+  agent           Agent               @relation(fields: [agentId], references: [id])
+  status          ExecutionStepStatus @default(PENDING)
+  input           Json?
+  output          Json?
+  promptSent      String?             @db.Text
+  tokensUsed      Int                 @default(0)
+  costUsd         Float               @default(0)
+  startedAt       DateTime?
+  completedAt     DateTime?
+  errorMessage    String?
+  retryAttempt    Int                 @default(0)
+  createdAt       DateTime            @default(now())
+}
+
+enum ExecutionStepStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  SKIPPED
+  WAITING_APPROVAL
+}
+
+model ExecutionLog {
+  id          String    @id @default(uuid())
+  executionId String
+  execution   Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  userId      String?
+  user        User?     @relation(fields: [userId], references: [id])
+  level       LogLevel  @default(INFO)
+  message     String
+  metadata    Json?
+  createdAt   DateTime  @default(now())
+}
+
+enum LogLevel {
+  DEBUG
+  INFO
+  WARN
+  ERROR
+}
+
+// ─── CUSTOM RULES ───
+
+model CustomRule {
+  id        String   @id @default(uuid())
+  scope     String
+  agentId   String?
+  agent     Agent?   @relation(fields: [agentId], references: [id])
+  rule      String   @db.Text
+  priority  Int      @default(0)
+  isActive  Boolean  @default(true)
+  version   Int      @default(1)
+  createdBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ─── AGENTIC CHAT ───
+
+model ChatThread {
+  id          String        @id @default(uuid())
+  title       String?
+  contextType String?
+  contextRef  String?
+  messages    ChatMessage[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+model ChatMessage {
+  id         String     @id @default(uuid())
+  threadId   String
+  thread     ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  role       ChatRole
+  agentSlug  String?
+  content    String     @db.Text
+  toolCalls  Json?
+  tokensUsed Int        @default(0)
+  userId     String?
+  user       User?      @relation(fields: [userId], references: [id])
+  createdAt  DateTime   @default(now())
+}
+
+enum ChatRole {
+  USER
+  AGENT
+  SYSTEM
+}
+
+// ─── PROMPT TEMPLATES ───
+
+model AgentPromptTemplate {
+  id          String   @id @default(uuid())
+  agentId     String
+  agent       Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  name        String
+  label       String
+  description String?
+  template    String   @db.Text
+  version     Int      @default(1)
+  isActive    Boolean  @default(true)
+  createdBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([agentId, name])
+}
+
+// ─── PO WORKSPACE ───
+
+model Epic {
+  id          String      @id @default(uuid())
+  jiraId      String
+  jiraKey     String
+  projectKey  String
+  summary     String
+  description String?     @db.Text
+  status      String
+  priority    String?
+  labels      String[]
+  assignee    String?
+  mcpServerId String
+  mcpServer   McpServer   @relation(fields: [mcpServerId], references: [id])
+  userStories UserStory[]
+  syncedAt    DateTime    @default(now())
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@unique([mcpServerId, jiraKey])
+}
+
+model UserStory {
+  id                 String             @id @default(uuid())
+  epicId             String
+  epic               Epic               @relation(fields: [epicId], references: [id], onDelete: Cascade)
+  title              String
+  description        String             @db.Text
+  storyPoints        Int?
+  priority           StoryPriority      @default(MEDIUM)
+  status             UserStoryStatus    @default(DRAFT)
+  order              Int                @default(0)
+  jiraKey            String?
+  jiraId             String?
+  acceptanceCriteria AcceptanceCriteria[]
+  generationMeta     Json?
+  publishedAt        DateTime?
+  createdBy          String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+}
+
+model AcceptanceCriteria {
+  id        String    @id @default(uuid())
+  storyId   String
+  story     UserStory @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  given     String    @db.Text
+  when      String    @db.Text
+  then      String    @db.Text
+  order     Int       @default(0)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+enum UserStoryStatus {
+  DRAFT
+  REVIEWED
+  PUBLISHING
+  PUBLISHED
+  FAILED
+}
+
+enum StoryPriority {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+// ─── AUDIT LOG ───
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+  action     String
+  entityType String
+  entityId   String
+  before     Json?
+  after      Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+}

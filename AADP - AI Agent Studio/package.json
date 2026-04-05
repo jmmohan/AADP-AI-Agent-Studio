@@ -1,0 +1,34 @@
+{
+  "name": "aadp-agent-studio",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "test": "turbo test",
+    "test:api": "turbo test --filter=@aadp/api",
+    "test:web": "turbo test --filter=@aadp/web",
+    "db:generate": "turbo db:generate --filter=@aadp/db",
+    "db:migrate": "turbo db:migrate --filter=@aadp/db",
+    "db:seed": "turbo db:seed --filter=@aadp/db",
+    "db:studio": "turbo db:studio --filter=@aadp/db",
+    "docker:up": "docker-compose -f docker/docker-compose.yml up -d",
+    "docker:down": "docker-compose -f docker/docker-compose.yml down",
+    "clean": "turbo clean"
+  },
+  "devDependencies": {
+    "turbo": "^2.4.0",
+    "typescript": "^5.7.0"
+  },
+  "packageManager": "npm@10.8.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "lightningcss": "^1.32.0"
+  }
+}
