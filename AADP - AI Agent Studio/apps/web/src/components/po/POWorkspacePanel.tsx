@@ -222,7 +222,7 @@ export default function POWorkspacePanel() {
   const [expandedStoryId, setExpandedStoryId] = useState<string | null>(null);
   const [editingStoryId, setEditingStoryId] = useState<string | null>(null);
 
-  const { data: epics = [], isLoading: epicsLoading, refetch: refetchEpics } = useEpics(
+  const { data: epics = [], isLoading: epicsLoading, refetch: refetchEpics, error: epicsError } = useEpics(
     fetched ? mcpServerId : "", fetched ? projectKey : "",
   );
   const { data: stories = [], isLoading: storiesLoading } = useEpicStories(selectedEpicId ?? "");
@@ -350,8 +350,16 @@ export default function POWorkspacePanel() {
             Epics {(epics as R[]).length > 0 && <span style={{ color: "#71717A", fontWeight: 400 }}>({(epics as R[]).length})</span>}
           </div>
           {(epics as R[]).length === 0 && !epicsLoading && (
-            <div style={{ padding: 20, textAlign: "center", color: "#A1A1AA", fontSize: 12 }}>
-              {fetched ? "No epics found" : "Select a server and fetch epics"}
+            <div style={{ padding: 20, textAlign: "center", fontSize: 12 }}>
+              {epicsError ? (
+                <div style={{ color: "#DC2626" }}>
+                  {epicsError instanceof Error ? epicsError.message : "Failed to fetch epics"}
+                </div>
+              ) : (
+                <span style={{ color: "#A1A1AA" }}>
+                  {fetched ? "No epics found" : "Select a server and fetch epics"}
+                </span>
+              )}
             </div>
           )}
           {(epics as R[]).map((epic) => (

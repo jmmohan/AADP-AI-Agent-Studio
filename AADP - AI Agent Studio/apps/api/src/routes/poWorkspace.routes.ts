@@ -183,7 +183,8 @@ router.post(
       );
 
       const agentModel = modelOverride ?? agent.model;
-      const runner = new AgentRunner(env.ANTHROPIC_API_KEY);
+      const aiApiKey = env.GITHUB_MODELS_TOKEN || env.ANTHROPIC_API_KEY;
+      const runner = new AgentRunner(aiApiKey, env.ANTHROPIC_BASE_URL);
       const promptBuilder = new PromptBuilder();
       const parser = new OutputParser();
 

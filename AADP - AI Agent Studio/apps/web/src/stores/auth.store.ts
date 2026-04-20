@@ -38,6 +38,22 @@ export const useAuthStore = create<AuthStore>((set) => ({
     disconnectSocket();
   },
   checkAuth: async () => {
+    const token = localStorage.getItem("aadp_token");
+    // Demo mode — skip API call and preserve existing auth state
+    if (token === "demo-token") {
+      set((state) => ({
+        isAuthenticated: true,
+        isLoading: false,
+        user: state.user ?? {
+          id: "demo-user",
+          email: "admin@aadp.dev",
+          name: "Demo User",
+          role: "admin",
+          avatarUrl: null,
+        },
+      }));
+      return;
+    }
     try {
       const { data } = await api.get("/auth/me");
       set({ user: data.data, isAuthenticated: true, isLoading: false });

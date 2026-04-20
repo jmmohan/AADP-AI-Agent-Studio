@@ -91,9 +91,7 @@ export class JiraClient {
     projectKey: string,
     maxResults = 50,
   ): Promise<JiraEpic[]> {
-    const jql = encodeURIComponent(
-      `issuetype = Epic AND project = "${projectKey}" ORDER BY created DESC`,
-    );
+    const jql = `issuetype = Epic AND project = "${projectKey}" ORDER BY created DESC`;
     const data = await this.request<{
       issues: Array<{
         id: string;
@@ -108,7 +106,14 @@ export class JiraClient {
           project: { key: string };
         };
       }>;
-    }>(`/search?jql=${jql}&maxResults=${maxResults}&fields=summary,description,status,priority,labels,assignee,project`);
+    }>(`/search/jql`, {
+      method: "POST",
+      body: JSON.stringify({
+        jql,
+        maxResults,
+        fields: ["summary", "description", "status", "priority", "labels", "assignee", "project"],
+      }),
+    });
 
     return data.issues.map((issue) => ({
       id: issue.id,
@@ -151,6 +156,16 @@ export class JiraClient {
     };
   }
 
+  private mapPriority(priority: string): string {
+    const map: Record<string, string> = {
+      CRITICAL: "Highest",
+      HIGH: "High",
+      MEDIUM: "Medium",
+      LOW: "Low",
+    };
+    return map[priority] ?? priority;
+  }
+
   async createIssue(
     payload: JiraCreateIssuePayload,
   ): Promise<JiraCreateIssueResult> {
@@ -167,11 +182,11 @@ export class JiraClient {
       issuetype: { name: payload.issueType ?? "Story" },
     };
 
-    if (payload.storyPoints != null) {
+    if (payload.storyPoints != null && this.storyPointsField.startsWith("customfield_")) {
       fields[this.storyPointsField] = payload.storyPoints;
     }
     if (payload.priority) {
-      fields.priority = { name: payload.priority };
+      fields.priority = { name: this.mapPriority(payload.priority) };
     }
     if (payload.labels?.length) {
       fields.labels = payload.labels;
